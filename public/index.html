@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Swiggy Chat</title>
+    <style>
+      :root {
+        --bg: #0f1115;
+        --panel: #171a21;
+        --text: #e6e6e6;
+        --muted: #8a8f98;
+        --accent: #fc8019; /* Swiggy orange */
+        --user: #1f2937;
+        --bot: #23262e;
+        --border: #262a33;
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font: 15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        display: flex; flex-direction: column;
+      }
+      header {
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--border);
+        display: flex; align-items: center; gap: 12px;
+      }
+      header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+      header .accent { color: var(--accent); }
+      header .muted { color: var(--muted); font-size: 12px; margin-left: auto; }
+      header button {
+        background: transparent; color: var(--muted); border: 1px solid var(--border);
+        padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 12px;
+      }
+      header button:hover { color: var(--text); border-color: var(--muted); }
+
+      #chat {
+        flex: 1; overflow-y: auto; padding: 20px;
+        display: flex; flex-direction: column; gap: 12px;
+        max-width: 820px; width: 100%; margin: 0 auto;
+      }
+      .msg { display: flex; gap: 10px; }
+      .msg .bubble {
+        padding: 10px 14px; border-radius: 10px;
+        max-width: 80%; border: 1px solid var(--border);
+        overflow-wrap: anywhere;
+      }
+      .msg.user { justify-content: flex-end; }
+      .msg.user .bubble { background: var(--user); white-space: pre-wrap; }
+      .msg.bot .bubble { background: var(--bot); }
+      .msg.bot .bubble.pending { color: var(--muted); font-style: italic; }
+
+      /* Markdown rendering for assistant messages */
+      .msg.bot .bubble > *:first-child { margin-top: 0; }
+      .msg.bot .bubble > *:last-child  { margin-bottom: 0; }
+      .msg.bot .bubble p { margin: 6px 0; }
+      .msg.bot .bubble h1,
+      .msg.bot .bubble h2,
+      .msg.bot .bubble h3,
+      .msg.bot .bubble h4 {
+        margin: 12px 0 6px; line-height: 1.25; font-weight: 600;
+      }
+      .msg.bot .bubble h1 { font-size: 1.25em; }
+      .msg.bot .bubble h2 { font-size: 1.15em; }
+      .msg.bot .bubble h3 { font-size: 1.05em; }
+      .msg.bot .bubble ul,
+      .msg.bot .bubble ol { margin: 6px 0; padding-left: 22px; }
+      .msg.bot .bubble li { margin: 2px 0; }
+      .msg.bot .bubble li > p { margin: 2px 0; }
+      .msg.bot .bubble a { color: var(--accent); text-decoration: underline; }
+      .msg.bot .bubble a:hover { text-decoration: none; }
+      .msg.bot .bubble strong { color: #fff; }
+      .msg.bot .bubble em { color: #d0d0d0; }
+      .msg.bot .bubble hr {
+        border: none; border-top: 1px solid var(--border); margin: 10px 0;
+      }
+      .msg.bot .bubble blockquote {
+        margin: 8px 0; padding: 4px 12px;
+        border-left: 3px solid var(--accent);
+        color: var(--muted); background: rgba(255,255,255,0.02);
+      }
+      .msg.bot .bubble code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.9em;
+        background: rgba(255,255,255,0.06);
+        padding: 1px 6px; border-radius: 4px;
+      }
+      .msg.bot .bubble pre {
+        background: #0b0d12; border: 1px solid var(--border);
+        border-radius: 6px; padding: 10px 12px; margin: 8px 0;
+        overflow-x: auto;
+      }
+      .msg.bot .bubble pre code {
+        background: transparent; padding: 0; font-size: 0.88em;
+      }
+      .msg.bot .bubble table {
+        border-collapse: collapse; margin: 8px 0; font-size: 0.92em;
+      }
+      .msg.bot .bubble th,
+      .msg.bot .bubble td {
+        border: 1px solid var(--border); padding: 4px 10px; text-align: left;
+      }
+      .msg.bot .bubble th { background: rgba(255,255,255,0.04); }
+      .msg .role {
+        font-size: 11px; color: var(--muted); text-transform: uppercase;
+        letter-spacing: 0.08em; align-self: flex-end; padding: 0 2px 4px;
+      }
+
+      form {
+        border-top: 1px solid var(--border); padding: 12px 16px;
+        display: flex; gap: 8px; max-width: 820px; width: 100%;
+        margin: 0 auto;
+      }
+      textarea {
+        flex: 1; resize: none; min-height: 44px; max-height: 160px;
+        background: var(--panel); color: var(--text); border: 1px solid var(--border);
+        border-radius: 8px; padding: 10px 12px; font: inherit;
+      }
+      textarea:focus { outline: none; border-color: var(--accent); }
+      button.send {
+        background: var(--accent); color: #111; border: none; border-radius: 8px;
+        padding: 0 18px; font-weight: 600; cursor: pointer;
+      }
+      button.send:disabled { opacity: 0.5; cursor: not-allowed; }
+
+      .empty {
+        color: var(--muted); text-align: center; padding: 40px 20px;
+      }
+      .empty code { color: var(--accent); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1><span class="accent">Swiggy</span> Chat</h1>
+      <span class="muted" id="sid"></span>
+      <button id="reset">Reset conversation</button>
+    </header>
+
+    <div id="chat"></div>
+
+    <form id="form">
+      <textarea id="input" placeholder="Ask about restaurants, order food… (Enter to send, Shift+Enter for newline)"></textarea>
+      <button class="send" type="submit">Send</button>
+    </form>
+
+    <!-- Markdown parser + sanitizer. Both pinned to major versions. -->
+    <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+    <script>
+      // Configure marked: GitHub-flavored, line breaks preserved.
+      if (window.marked) {
+        marked.setOptions({ gfm: true, breaks: true });
+      }
+      function renderMarkdown(md) {
+        if (!window.marked || !window.DOMPurify) {
+          // Fallback: escape + preserve newlines
+          const div = document.createElement("div");
+          div.textContent = md;
+          return div.innerHTML.replace(/\n/g, "<br>");
+        }
+        const raw = marked.parse(md ?? "");
+        return DOMPurify.sanitize(raw);
+      }
+    </script>
+
+    <script>
+      // Persistent session id in localStorage so refreshing the page keeps memory.
+      const SID_KEY = "swiggy-chat-sid";
+      let sid = localStorage.getItem(SID_KEY);
+      if (!sid) {
+        sid = (crypto.randomUUID && crypto.randomUUID()) ||
+          "sid-" + Math.random().toString(36).slice(2) + Date.now();
+        localStorage.setItem(SID_KEY, sid);
+      }
+      document.getElementById("sid").textContent = "session " + sid.slice(0, 8);
+
+      const chatEl = document.getElementById("chat");
+      const form = document.getElementById("form");
+      const input = document.getElementById("input");
+      const sendBtn = form.querySelector("button.send");
+      const resetBtn = document.getElementById("reset");
+
+      function addMessage(role, content, opts = {}) {
+        const wrap = document.createElement("div");
+        wrap.className = "msg " + (role === "user" ? "user" : "bot");
+        const bubble = document.createElement("div");
+        bubble.className = "bubble" + (opts.pending ? " pending" : "");
+        setBubbleContent(bubble, role, content, opts.pending);
+        wrap.appendChild(bubble);
+        chatEl.appendChild(wrap);
+        chatEl.scrollTop = chatEl.scrollHeight;
+        return bubble;
+      }
+
+      function setBubbleContent(bubble, role, content, pending) {
+        if (role === "user" || pending) {
+          // Users type plain text; pending placeholder is plain text too.
+          bubble.textContent = content;
+        } else {
+          // Assistant output is markdown — render + sanitize.
+          bubble.innerHTML = renderMarkdown(content);
+        }
+      }
+
+      function renderEmpty() {
+        chatEl.innerHTML =
+          '<div class="empty">Start the conversation — try:<br/>' +
+          '<code>"best biryani near hafeezpet"</code></div>';
+      }
+
+      async function loadHistory() {
+        try {
+          const r = await fetch("/api/history?sessionId=" + encodeURIComponent(sid));
+          const { messages = [] } = await r.json();
+          if (!messages.length) { renderEmpty(); return; }
+          chatEl.innerHTML = "";
+          for (const m of messages) addMessage(m.role, m.content);
+        } catch (err) {
+          console.error(err);
+          renderEmpty();
+        }
+      }
+
+      async function send(message) {
+        addMessage("user", message);
+        const pending = addMessage("bot", "thinking…", { pending: true });
+        sendBtn.disabled = true;
+        try {
+          const r = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sessionId: sid, message }),
+          });
+          const data = await r.json();
+          if (!r.ok) throw new Error(data.error || "request failed");
+          pending.classList.remove("pending");
+          setBubbleContent(pending, "bot", data.reply || "(no reply)", false);
+        } catch (err) {
+          pending.classList.remove("pending");
+          pending.textContent = "⚠️ " + (err.message || err);
+        } finally {
+          sendBtn.disabled = false;
+        }
+      }
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+        input.value = "";
+        send(text);
+      });
+
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          form.requestSubmit();
+        }
+      });
+
+      resetBtn.addEventListener("click", async () => {
+        await fetch("/api/reset", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId: sid }),
+        });
+        chatEl.innerHTML = "";
+        renderEmpty();
+      });
+
+      loadHistory();
+    </script>
+  </body>
+</html>

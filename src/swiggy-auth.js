@@ -106,7 +106,6 @@ async function exchangeToken(metadata, clientId, code, verifier) {
   return res.json(); // { access_token, expires_in, scope }
 }
 
-// --- Full flow: returns a usable access token ---
 export async function getAccessToken() {
   const metadata = await discoverMetadata();
   const { client_id } = await registerClient(metadata);
